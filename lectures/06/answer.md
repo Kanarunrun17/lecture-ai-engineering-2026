@@ -20,7 +20,13 @@
 
 <!-- 基礎・実装・発展のどれか1つに取り組めば完了です。 -->
 
-- 取り組んだレベル：基礎 / 実装 / 発展
-- やったこと：
+- 取り組んだレベル：基礎
+- やったこと：`app/mcp_server.py` に `server.tool()(tools.get_lecture_summary)` を 1 行足し、`get_lecture_summary` を MCP のツールとして公開した。エージェント側（`app/mcp_servers.json`、`app/mcp_agent.py`）は変えていない。
 - 結果：
+  - `--list-tools` のツールが 7 個から 8 個に増え、`glossary_get_lecture_summary`（引数 `{"lecture": integer}`）が表示された。
+  - 「第2回では何を学びますか？」の [tool call]：glossary_get_lecture_summary({'lecture': 2})。第2回の要点（ファインチューニングと LoRA）をもとに答えた。
+  - `uv run pytest -q`：29 passed
 - 気づき・疑問：
+  - エージェントは起動のたびにサーバーへツールの一覧を問い合わせるので、変えるのはサーバー側だけでよかった。
+  - 引数の型（integer）と説明文は、関数の型ヒントと docstring から自動で作られる。「第2回」という言葉から、モデルが `lecture: 2` を自分で組み立てていた。
+  - 疑問：stdio のサーバーは起動のたびに立ち上がり直すので、ここではツールの追加がすぐ反映された。HTTP で常に動かしているサーバーでは、サーバーを再起動しないと反映されないのか。
