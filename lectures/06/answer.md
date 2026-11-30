@@ -8,8 +8,8 @@
 - STEP 2 の [tool call]：glossary_search_glossary({'query': '3レベル'})
 - STEP 3 の [tool call]：fetch_fetch({'url': 'https://modelcontextprotocol.io/'})
 - STEP 4 の [tool call]：
-  - aws_aws___search_documentation({'search_phrase': 'Amazon S3 バージョニング 概要', 'topics': ['general']})
-  - aws_aws___search_documentation({'search_phrase': 'Using versioning S3 developer guide', 'topics': ['general']})
+  - aws_aws\_\_\_search_documentation({'search_phrase': 'Amazon S3 バージョニング 概要', 'topics': ['general']})
+  - aws_aws\_\_\_search_documentation({'search_phrase': 'Using versioning S3 developer guide', 'topics': ['general']})
 - 気づき・疑問：
   - エージェントのコードは変えず、`app/mcp_servers.json` に数行足すだけでツールが 1 個 → 2 個 → 7 個に増えた。
   - aws を足すとツールが 5 個増え、STEP 4 の入力は 11,257 tokens（STEP 2 は 715 tokens）になった。ツールの説明文や検索結果の分だけ、1 回あたりのトークンが増える。
@@ -29,4 +29,4 @@
 - 気づき・疑問：
   - エージェントは起動のたびにサーバーへツールの一覧を問い合わせるので、変えるのはサーバー側だけでよかった。
   - 引数の型（integer）と説明文は、関数の型ヒントと docstring から自動で作られる。「第2回」という言葉から、モデルが `lecture: 2` を自分で組み立てていた。
-  - 疑問：stdio のサーバーは起動のたびに立ち上がり直すので、ここではツールの追加がすぐ反映された。HTTP で常に動かしているサーバーでは、サーバーを再起動しないと反映されないのか。
+  - 疑問：stdio のサーバーは起動のたびに立ち上がり直すので、ここではツールの追加がすぐ反映された。
