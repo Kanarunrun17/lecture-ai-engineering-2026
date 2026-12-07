@@ -4,20 +4,68 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "brxEawySDbKyPxuBaYHMWxOTTst568fAsfmeVyulcu0="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
+- STEP 4 の `cloudfront_distribution_id`：`EVT7U9LGIFX4B`
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：`HTTP/2 401`
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-07T00:48:52.012000+00:00 2026/12/07/[$LATEST]200b64b3a3494c8b9c46a58011a7bc64 Using model: us.amazon.nova-lite-v1:0
+2026-12-07T00:48:54.618000+00:00 2026/12/07/[$LATEST]200b64b3a3494c8b9c46a58011a7bc64 Bedrock response: {"output": {"message": {"content": [{"text": "LLMは、Large Language Model（ラージ・ランゲージ・モデル）の略称で、自然言語処理の分野で使用される人工知能モデルの一種です。これらのモデルは、膨大な量のテキストデータを使用してトレーニングされ、自然言語の理解や生成能力を向上させています。以下にLLMの主要な特徴と応用例を示します。\n\n### 主要な特徴\n1. **大規模なデータセット**：膨大な量のテキストデータ（書籍、ウェブサイト、論文など）を使用してトレーニングされます。\n2. **深層学習**：深層ニューラルネットワーク（主に変換モデルや疎結合ニューラルネットワーク）を使用して、言語の構造や文脈を理解します。\n3. **多様な言語能力**：文法の理解、意味の解釈、文脈に基づく応答生成など、幅広い自然言語処理タスクに対応できます。\n4. **転移学習**：一度トレーニングされたモデルを、特定のタスクに応じた微調整を行うことで、新しいタスクにも応用可能です。\n\n### 応用例\n1. **チャットボット**：顧客サービスや情報提供のための対話システムの構築。\n2. **翻訳サービス**：異なる言語間の翻訳タスクの自動化。\n3. **コンテンツ生成**：記事、レポート、ストーリーなどのテキスト生成。\n4. **検索エンジンの改善**：より自然な言語での検索クエリの理解と応答の生成。\n5. **教育ツール**：学習補助や質問応答システムの開発。\n\n### 代表的なLLMモデル\n- **GPT（Generative Pre-trained Transformer）**：OpenAIが開発したシリーズで、さまざまなバージョンがあります（例：GPT-2、GPT-3、GPT-4）。\n- **BERT（Bidirectional Encoder Representations from Transformers）**：Googleが開発した言語理解モデル。\n- **RoBERTa（A Robustly Optimized BERT Pretraining Approach）**：BERTの改良版。\n\nこれらのモデルは、自然言語処理技術の進歩を大きく牽引し、様々な産業やサービスに応用されています。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 3, "outputTokens": 506, "totalTokens": 509, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-07T00:48:54.633000+00:00 2026/12/07/[$LATEST]200b64b3a3494c8b9c46a58011a7bc64 REPORT RequestId: 03be6abf-6207-42f3-82dd-aa42cab267dd	Duration: 4429.87 ms	Billed Duration: 4789 ms	Memory Size: 128 MB	Max Memory Used: 90 MB	Init Duration: 358.62 ms
 ```
 
 - 気づき・疑問：
