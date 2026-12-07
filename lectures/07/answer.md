@@ -74,10 +74,86 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎
+- やったこと：演習の STEP 5 までの結果をもとに、動作・公開範囲・構成を確かめ、AWS の価格表 API（`aws pricing get-products`）で単価を調べて月額を試算した
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+
+#### 動作
+
+| 項目 | 値 |
+|---|---|
+| 時刻 | 2026-12-07 00:48:52 UTC（日本時間 09:48） |
+| 使ったモデル | `us.amazon.nova-lite-v1:0`（`Switching to the shared Bedrock role` の行はなく、自分のアカウントの Bedrock で動いた） |
+| トークン数 | 入力 3、出力 506（合計 509）。`stopReason` は `end_turn` で、途中で切れていない |
+| 実行時間 | Duration 4,429.87 ms（課金 4,789 ms）。初回の起動（Init Duration）358.62 ms を含む |
+| メモリ | 128 MB のうち 90 MB を使用 |
+
+#### 公開範囲
+
+| 対象 | 誰が使えるか | 根拠 |
+|---|---|---|
+| 画面の URL（CloudFront） | URL を知っていれば誰でも、画面のファイル（HTML・JS・CSS）を読み込める。ただし表示されるのはログイン画面だけ | CloudFront には認証がない。S3 のバケットは一般公開を禁止し（`aws_s3_bucket_public_access_block`）、CloudFront からだけ読める（`aws_cloudfront_origin_access_control`） |
+| API（`POST /chat`） | Cognito でログインした利用者だけ | `aws_api_gateway_authorizer.cognito`（`COGNITO_USER_POOLS`）。ログインせずに呼ぶと `HTTP/2 401` が返ることを確かめた。このとき Lambda は呼ばれない |
+| API（`OPTIONS`） | 誰でも | CORS のプリフライトの応答だけで、Lambda も Bedrock も呼ばない |
+| サインアップ | 誰もできない | `allow_admin_create_user_only = true`。ユーザーは Terraform（`allowed_emails`）で作った 1 人だけ |
+
+ログインしないとできないこと：質問を送ること（Lambda・Bedrock の呼び出し）。ログインしなければ、料金のかかる推論は起きない。
+
+#### 構成（`terraform state list` との対応）
+
+| 役割 | リソース |
+|---|---|
+| 画面の配信（CDN） | `aws_cloudfront_distribution.website`、`aws_cloudfront_origin_access_control.website` |
+| 画面ファイルの保存 | `aws_s3_bucket.website`、`aws_s3_bucket_policy.website`、`aws_s3_bucket_public_access_block.website`、`aws_s3_bucket_cors_configuration.website`、`aws_s3_object.index_html`、`aws_s3_object.config_js`、`aws_s3_object.frontend["assets/..."]`（JS・CSS の 2 つ） |
+| 利用者の認証 | `aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot`、`aws_cognito_user.allowed[0]` |
+| API の入口 | `aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_resource.chat`、`aws_api_gateway_method.*`、`aws_api_gateway_integration.*`、`aws_api_gateway_authorizer.cognito`、`aws_api_gateway_deployment.chatbot`、`aws_api_gateway_stage.prod`、`aws_api_gateway_gateway_response.cors[...]` ほか |
+| アプリの処理 | `aws_lambda_function.chat`、`aws_lambda_permission.api_gateway`、`aws_iam_role.chat_lambda` |
+| 回答の生成（Bedrock を呼ぶ権限） | `aws_iam_role_policy.chat_lambda_bedrock`（モデル ID は Lambda の環境変数 `MODEL_ID`） |
+| ログ | `aws_cloudwatch_log_group.chat_lambda`、`aws_iam_role_policy_attachment.chat_lambda_basic` |
+
+#### 月額試算
+
+前提：
+
+- 質問数：利用者 100 人 × 1 日 10 回 × 20 日 = **20,000 回／月**
+- 1 回のトークン数：
+  - ケース A（観測した値）：入力 3、出力 506。1 回目の短い質問の値
+  - ケース B（会話を続ける場合）：入力 1,000、出力 500 と仮定。会話を続けると、それまでの会話も入力に含まれるので、入力は A より大きくなる
+- 単価：us-east-1、オンデマンド、無料利用枠を引く前。AWS の価格表 API（`aws pricing get-products`）で 2026-12-07 に確かめた
+
+| 単価 | 値 |
+|---|---|
+| Nova Lite 入力 | $0.00006 / 1K トークン |
+| Nova Lite 出力 | $0.00024 / 1K トークン |
+| Lambda リクエスト | $0.20 / 100 万回 |
+| Lambda 実行時間 | $0.0000166667 / GB 秒（x86） |
+| API Gateway（REST） | $3.50 / 100 万回（最初の 3.33 億回まで） |
+| CloudFront データ転送（北米） | $0.085 / GB（最初の 10 TB まで） |
+| CloudFront HTTPS リクエスト | $0.01 / 1 万回 |
+| CloudWatch Logs 取り込み | $0.50 / GB |
+
+推論の月額 = 質問数 ×（入力トークン数 × 入力単価 ＋ 出力トークン数 × 出力単価）：
+
+- ケース A：20,000 ×（3 × 0.00006 ＋ 506 × 0.00024）/ 1,000 = $0.0036 ＋ $2.43 = **約 $2.43**
+- ケース B：20,000 ×（1,000 × 0.00006 ＋ 500 × 0.00024）/ 1,000 = $1.20 ＋ $2.40 = **約 $3.60**
+
+推論以外（ケース A・B で共通。無料利用枠を引く前）：
+
+| サービス | 計算 | 月額 |
+|---|---|---|
+| Lambda | リクエスト 20,000 × $0.2/100 万 ＝ $0.004。実行時間 4.789 秒 × 0.125 GB × 20,000 ＝ 11,972 GB 秒 × $0.0000166667 ＝ $0.20 | 約 $0.20 |
+| API Gateway | 20,000 × $3.5/100 万（プリフライトの OPTIONS も数えると最大 2 倍） | 約 $0.07〜0.14 |
+| CloudFront | 画面の読み込みを 1 人 1 日 1 回 = 2,000 回と仮定。1 回 約 0.25 MB（gzip 後）× 2,000 ＝ 0.5 GB × $0.085 ＝ $0.04。リクエスト 約 8,000 回 × $0.01/1 万 ＝ $0.008 | 約 $0.05 |
+| CloudWatch Logs | 1 回あたり約 4 KB（回答の全文を `Bedrock response:` に書くため）× 20,000 ＝ 0.08 GB × $0.50 | 約 $0.04 |
+| S3 | 画面ファイル 約 1 MB の保存と、CloudFront からの読み込み（キャッシュされる） | $0.01 未満 |
+
+合計：**ケース A で約 $2.8、ケース B で約 $4.0／月**。いちばん大きいのは Bedrock の出力トークンで、全体の 6〜9 割を占める。
+
+無料利用枠（条件は別に確かめる）：Lambda は毎月 100 万リクエストと 40 万 GB 秒、CloudFront は毎月 1 TB と 1,000 万リクエスト、CloudWatch Logs は毎月 5 GB までが、無料利用枠の対象とされている。この規模なら、Lambda・CloudFront・CloudWatch Logs の料金はほぼ 0 になる見込み。API Gateway の無料利用枠は、アカウントを作ってから 12 か月の条件があるので、配布されたアカウントで使えるかは別に確かめる。Cognito は 100 人の規模では無料の範囲と考えているが、プランごとの条件は別に確かめる（今回の試算には入れていない）。
+
 - AI ツールを使った箇所と、自分で確かめた範囲：
+  - AI（Claude Code）を使った箇所：コマンドの実行（state 用バケットの作成、plan・apply、`curl`、ログの取得、`terraform state list`、価格表 API での単価の取得）、plan の要約、`answer.md` への記入、月額の計算
+  - 自分で確かめた範囲：配布されたアカウント ID と実行先のアカウントが一致していること、`allowed_emails` に書くメールアドレス、apply を承認する判断、ブラウザでのログイン・パスワードの変更・質問して回答が返ること
 - 気づき・疑問：
 
 ### 実装 の記録
