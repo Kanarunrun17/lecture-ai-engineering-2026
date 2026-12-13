@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Actions の secret に登録した API キー。登録していなければ空になり、段階1は走らせない
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # キーの値はジョブ全体には置かず、登録されているかどうか（true/false）だけを置く
+      HAS_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
       PYDANTIC_AI_NO_BANNER: "1"
     steps:
       - uses: actions/checkout@v6
@@ -30,9 +30,12 @@ jobs:
         run: uv run python -m app.gate --stage 0 --no-record
 
       - name: 段階1（退行ケース。API キーを使う）
-        if: env.GEMINI_API_KEY != ''
+        if: env.HAS_GEMINI_KEY == 'true'
+        # API キーは、使うこのステップにだけ渡す（依存パッケージのインストールやテストには渡さない）
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: uv run python -m app.gate --no-record
 
       - name: API キーが未登録のときの知らせ
-        if: env.GEMINI_API_KEY == ''
+        if: env.HAS_GEMINI_KEY != 'true'
         run: echo "::warning::GEMINI_API_KEY が Actions の secret に登録されていないので、段階1は走らせていません"
