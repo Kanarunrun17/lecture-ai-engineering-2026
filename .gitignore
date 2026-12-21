@@ -21,3 +21,6 @@ learning_log/
 mlflow.db
 mlruns/
 mlartifacts/
+
+# 第9回: open-quri の教材インデックス（受講生限定の配布物）・チャット履歴・トレース
+lectures/09/data/
